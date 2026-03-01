@@ -1,14 +1,10 @@
-# Edit this configuration file to define what should be installed on
-# your system.  Help is available in the configuration.nix(5) man page
-# and in the NixOS manual (accessible by running ‘nixos-help’).
-
 { config, pkgs, ... }:
 
 {
   imports =
     [ # Include the results of the hardware scan.
-      ./hardware-configuration.nix
-    ];
+    ./hardware-configuration.nix
+  ];
   boot.kernelParams = [ 
     "usbcore.autosuspend=-1" 
     "usbcore.old_scheme_first=1"
@@ -19,7 +15,7 @@
   boot.loader.efi.canTouchEfiVariables = true;
 
   boot.consoleLogLevel = 3;
-  
+
   networking.hostName = "nixos"; # Define your hostname.
   networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
 
@@ -48,15 +44,17 @@
     LC_TIME = "ru_RU.UTF-8";
   };
   security.rtkit.enable = true;
-    services.pipewire = {
-      enable = true;
-      alsa.enable = true;
-      alsa.support32Bit = true;
-      pulse.enable = true;
-      jack.enable = true;
+  services.pipewire = {
+    enable = true;
+    alsa.enable = true;
+    alsa.support32Bit = true;
+    pulse.enable = true;
+    jack.enable = true;
   };
 
   services.dbus.enable = true;
+  services.gnome.gnome-keyring.enable = true;
+  security.pam.services.login.enableGnomeKeyring = true;
 
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users.atlanthis = {
@@ -68,19 +66,19 @@
 
   nixpkgs.config.allowUnfree = true;
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
-
   # List packages installed in system profile. To search, run:
   # $ nix search wget
   environment.systemPackages = with pkgs; [
-  firefoxpwa
-  libsForQt5.qt5.qtgraphicaleffects
-  libsForQt5.qt5.qtquickcontrols2 # Рекомендуется для тем Sugar
-  libsForQt5.qt5.qtsvg
+    firefoxpwa
+    libsForQt5.qt5.qtgraphicaleffects
+    libsForQt5.qt5.qtquickcontrols2 # Рекомендуется для тем Sugar
+    libsForQt5.qt5.qtsvg
   ];
   fonts.packages = with pkgs; [
-  	fira-code
-  	fira-code-symbols
-  	nerd-fonts.fira-code
+    fira-code
+    fira-code-symbols
+    nerd-fonts.fira-code
+    nerd-fonts.jetbrains-mono
   ];
   programs.fuse.userAllowOther = true;
   programs.steam = {
@@ -116,64 +114,65 @@
   # (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
   system.stateVersion = "25.11"; # Did you read the comment?
 
- hardware.graphics = {
-   enable = true;
-   enable32Bit = true; # Критично для Steam
- };
- services.xserver.videoDrivers = [ "nvidia" ];
+  hardware.graphics = {
+    enable = true;
+    enable32Bit = true; # Критично для Steam
+  };
+  services.xserver.videoDrivers = [ "nvidia" ];
 
- boot.initrd.kernelModules = ["nvidia" "nvidia_modeset" "nvidia_uvm" "nvidia_drm"];
- 
- hardware.nvidia = {
- 	modesetting.enable = true;
- 	powerManagement.enable = false;
- 	powerManagement.finegrained = false;
+  boot.initrd.kernelModules = ["nvidia" "nvidia_modeset" "nvidia_uvm" "nvidia_drm"];
 
- 	open = false;
+  hardware.nvidia = {
+    modesetting.enable = true;
+    powerManagement.enable = false;
+    powerManagement.finegrained = false;
 
- 	nvidiaSettings = true;
+    open = false;
 
- 	package = config.boot.kernelPackages.nvidiaPackages.stable;
+    nvidiaSettings = true;
 
- 	prime = {
- 		offload = {
- 			enable = true;
- 			enableOffloadCmd = true;
- 		};
-		intelBusId = "PCI:0:2:0";
-		nvidiaBusId = "PCI:1:0:0"; 		
- 		};
- 	};
- xdg.portal = {
-   enable = true;
+    package = config.boot.kernelPackages.nvidiaPackages.stable;
+
+    prime = {
+      offload = {
+        enable = true;
+        enableOffloadCmd = true;
+      };
+      intelBusId = "PCI:0:2:0";
+      nvidiaBusId = "PCI:1:0:0"; 		
+    };
+  };
+  xdg.portal = {
+    enable = true;
    # Важно для Niri и Noctalia
    extraPortals = [ 
      pkgs.xdg-desktop-portal-gnome 
      pkgs.xdg-desktop-portal-wlr
+     pkgs.xdg-desktop-portal-gtk
    ];
-   config.common.default = "*";
+   config = {
+     common.default = [ "gtk" ];
+     niri.default = [ "gnome" "gtk" ];
+   };
  };
  # 1. Оболочка Fish
-     programs.fish.enable = true;
-     programs.dconf.enable = true;
-     users.users.atlanthis.shell = pkgs.fish;
-   
+ programs.fish.enable = true;
+ programs.dconf.enable = true;
+ users.users.atlanthis.shell = pkgs.fish;
+
      # 2. Greetd + ReGreet
      services.greetd = {
        enable = true;
        settings = {
          default_session = {
-           # Используем tuigreet или regreet. Для regreet команда верна:
            command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --cmd 'dbus-run-session niri'";
            user = "greeter";
          };
        };
      };
-   
-     # ReGreet требует включения через специальную опцию программы
-   
+
+
      # 3. Клавиатура (глобально)
-     # Это сработает и для консоли, и для Greetd
      services.xserver.xkb = {
        layout = "us,ru";
        options = "grp:win_space_toggle";
@@ -183,11 +182,12 @@
 
      services.udisks2.enable = true; # Служба управления дисками
      services.gvfs.enable = true;    # Виртуальная файловая система для Thunar
+     services.tumbler.enable = true;
 
      nix.gc = {
        automatic = true;
        dates = "weekly";
        options = "--delete-older-than 30d";
      };
-}
+   }
 
